@@ -27,7 +27,15 @@
   };
   var loadContests = function () { return ensure("contests", "contests.json", function (d) { return d.contests; }); };
   var loadSimilar = function () { return ensure("similar", "similar.json", function (d) { return d.similar; }); };
-  var loadStats = function () { return ensure("stats", "stats.json", function (d) { return d; }); };
+  var loadStats = function () {
+    return ensure("stats", "stats.json", function (d) {
+      var ov = d.groups.overall.share;
+      d.approaches = d.approaches.slice().sort(function (x, y) {
+        if (x === "その他") return 1; if (y === "その他") return -1; return (ov[y] || 0) - (ov[x] || 0);
+      });
+      return d;
+    });
+  };
 
   // ---- URL state -------------------------------------------------
   function parseHash() {
@@ -76,6 +84,12 @@
   }
 
   // ---- shared pieces ---------------------------------------------
+  var CLASS_JA = {
+    "grid/puzzle": "盤面・パズル", "simulation/stochastic": "シミュレーション・確率", "graph": "グラフ",
+    "packing/placement": "詰め込み・配置", "selection": "選択", "scheduling": "スケジューリング",
+    "geometry": "幾何", "routing": "経路", "multi-agent": "複数の主体", "interactive": "対話形式", "other": "その他"
+  };
+  function cl(x) { return CLASS_JA[x] || x; }
   function hl(text, q) { return q ? Core.highlight(text, q) : esc(text); }
   function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : ""; }
   function rankText(r) {
@@ -136,10 +150,10 @@
     });
   }
 
-  function optionList(name, items, selected) {
+  function optionList(name, items, selected, labelFn) {
     return items.map(function (it) {
       return '<label class="opt"><input type="checkbox" name="' + name + '" value="' + esc(it) + '"' +
-        (selected.indexOf(it) >= 0 ? " checked" : "") + "> " + esc(it) + "</label>";
+        (selected.indexOf(it) >= 0 ? " checked" : "") + "> " + esc(labelFn ? labelFn(it) : it) + "</label>";
     }).join("");
   }
   function radio(name, value, label, cur) {
@@ -169,7 +183,7 @@
         "<fieldset><legend>書いた人</legend>" + radio("who", "all", "すべて", s.who) + radio("who", "official", "公式の解説", s.who) + radio("who", "participant", "参加者の解説", s.who) + "</fieldset>" +
         "<fieldset><legend>インタラクティブ問題</legend>" + radio("int", "all", "すべて", s.interactive) + radio("int", "yes", "インタラクティブのみ", s.interactive) + radio("int", "no", "それ以外", s.interactive) + "</fieldset>" +
         "<fieldset><legend>手法 (どれか一つに当てはまればよい)</legend>" + optionList("a", stats.approaches, s.approaches) + "</fieldset>" +
-        "<fieldset><legend>問題の種類 (どれか一つに当てはまればよい)</legend>" + optionList("c", classList, s.classes) + "</fieldset>" +
+        "<fieldset><legend>問題の種類 (どれか一つに当てはまればよい)</legend>" + optionList("c", classList, s.classes, cl) + "</fieldset>" +
         '<fieldset><legend>並べ替え</legend><select name="sort" aria-label="並べ替え">' +
         [["", "関連度 (検索語がなければ新しい順)"], ["rank", "順位が良い順"], ["contest", "コンテスト番号が新しい順"]].map(function (o) {
           return '<option value="' + o[0] + '"' + (s.sort === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
@@ -241,7 +255,7 @@
         '<dl class="feat">' +
         "<dt>種類</dt><dd>" + esc(KIND[c.kind] || c.kind) + " (" + esc(c.duration_hours) + " 時間)</dd>" +
         "<dt>終了日</dt><dd>" + esc(c.end_date) + "</dd>" +
-        "<dt>問題の種類</dt><dd>" + esc(c.classes.join("、")) + "</dd>" +
+        "<dt>問題の種類</dt><dd>" + esc(c.classes.map(cl).join("、")) + "</dd>" +
         "<dt>入力の大きさ</dt><dd>" + esc(c.input_size) + "</dd>" +
         "<dt>実行時間の制限</dt><dd>" + (c.time_limit != null ? esc(c.time_limit) + " 秒" : "不明") + "</dd>" +
         "<dt>得点の方向</dt><dd>" + esc(c.objective === "maximize" ? "大きいほどよい" : c.objective === "minimize" ? "小さいほどよい" : c.objective) + "</dd>" +
@@ -263,7 +277,7 @@
         '<div class="tablewrap"><table><thead><tr><th>コンテスト</th><th>種類</th><th>終了日</th><th>問題の種類</th><th>解説の数</th><th>上位 10 位の解説</th></tr></thead><tbody>' +
         rows.map(function (c) {
           return '<tr><td><a href="#/contest/' + esc(c.contest_id) + '">' + esc(c.contest_id) + "</a> " + esc(c.title) + "</td><td>" +
-            esc(KIND[c.kind] || c.kind) + "</td><td>" + esc(c.end_date) + "</td><td>" + esc(c.classes.join("、")) +
+            esc(KIND[c.kind] || c.kind) + "</td><td>" + esc(c.end_date) + "</td><td>" + esc(c.classes.map(cl).join("、")) +
             '</td><td class="num">' + c.n_writeups + "</td><td>" + (c.has_top10 ? "あり" : "なし") + "</td></tr>";
         }).join("") + "</tbody></table></div>";
     });
@@ -291,7 +305,7 @@
         st.approaches.map(function (a) { return "<th>" + esc(a) + "</th>"; }).join("") + "</tr></thead><tbody>" +
         Object.keys(st.class_by_approach).sort(function (a, b) { return st.class_by_approach[b].n - st.class_by_approach[a].n; }).map(function (k) {
           var g = st.class_by_approach[k];
-          return "<tr><th scope=\"row\">" + esc(k) + "<br><small>解説 " + g.n + " 件</small></th>" +
+          return "<tr><th scope=\"row\">" + esc(cl(k)) + "<br><small>解説 " + g.n + " 件</small></th>" +
             st.approaches.map(function (a) { return barCell(g.share[a], g.counts[a]); }).join("") + "</tr>";
         }).join("") + "</tbody></table></div>" +
         "<h2>件数</h2><dl class=\"feat\">" +
