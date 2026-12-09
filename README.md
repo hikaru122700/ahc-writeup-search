@@ -2,7 +2,7 @@
 
 AtCoder Heuristic Contest (AHC) の解説記事 (公式の解説と参加者のブログ記事、75 コンテスト・525 件) を、AI が日本語で要約して項目 (手法・近傍・高速化・問題の種類など) に整理した索引と、その検索サイト・コマンドです。サーバーは不要で、すべて静的ファイルです。
 
-- サイト: https://hikaru122700.github.io/ahc-writeup-search/ (公開後の予定の URL。差し替えてください)
+- サイト: https://hikaru122700.github.io/ahc-writeup-search/
 - データ: `docs/data/*.json` (そのまま公開され、`curl` で取れます)
 - コマンド: `ahcsearch` (Python 標準ライブラリだけで動きます)
 
